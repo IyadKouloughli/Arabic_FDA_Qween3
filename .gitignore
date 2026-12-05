@@ -1,0 +1,12 @@
+data/
+checkpoints*/
+__pycache__/
+*.pyc
+*.pyo
+.gradio/
+*.pt
+*.safetensors
+*.bin
+*.jsonl
+.env
+*.log
