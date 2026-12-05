@@ -150,6 +150,8 @@ class MixedArabicDataset(Dataset):
         self._schedule: List[bool] = []
         self._diac_perm: List[int] = []
         self._plain_perm: List[int] = []
+        self._diac_rank: List[int] = []
+        self._plain_rank: List[int] = []
         self.set_epoch(epoch)
 
     def set_epoch(self, epoch: int) -> None:
@@ -162,6 +164,8 @@ class MixedArabicDataset(Dataset):
         if self.plain_corpus is None or self.plain_ratio <= 0.0:
             self._schedule = [False] * n_diac
             self._plain_perm = []
+            self._diac_rank = list(range(n_diac))
+            self._plain_rank = []
             return
 
         # Compute total steps per epoch keeping every diacritized sample once
@@ -184,6 +188,15 @@ class MixedArabicDataset(Dataset):
 
         # Ensure exact correspondence with available diacritized count (cycle perm if tiny rounding diff)
         self._schedule = schedule
+        self._diac_rank, self._plain_rank = [], []
+        nd = npl = 0
+        for is_plain in self._schedule:
+            self._diac_rank.append(nd)
+            self._plain_rank.append(npl)
+            if is_plain:
+                npl += 1
+            else:
+                nd += 1
         n_plain = len(self.plain_corpus)
         self._plain_perm = list(range(n_plain))
         rng.shuffle(self._plain_perm)
@@ -195,10 +208,10 @@ class MixedArabicDataset(Dataset):
         is_plain = self._schedule[idx]
         rng = random.Random(self.seed + self.epoch * 10007 + idx)
         if is_plain and self.plain_corpus is not None:
-            p_idx = self._plain_perm[idx % len(self._plain_perm)]
+            p_idx = self._plain_perm[self._plain_rank[idx] % len(self._plain_perm)]
             txt = self.plain_corpus[p_idx]
             return _crop_to_word_window(txt, self.max_words, rng), True
-        d_idx = self._diac_perm[idx % len(self._diac_perm)]
+        d_idx = self._diac_perm[self._diac_rank[idx] % len(self._diac_perm)]
         txt = self.diac_corpus[d_idx]
         return _crop_to_word_window(txt, self.max_words, rng), False
 

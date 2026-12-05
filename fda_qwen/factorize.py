@@ -29,14 +29,15 @@ def get_pad_id(tok) -> int:
 
 
 def get_sep_id(tok) -> int:
-    """Return separator token id, preferring sep -> eos -> <|endoftext|> (never <|im_end|>)."""
+    """Return separator token id, preferring sep -> <|endoftext|> -> eos (never <|im_end|>)."""
     if getattr(tok, "sep_token_id", None) is not None:
         return int(tok.sep_token_id)
-    if getattr(tok, "eos_token_id", None) is not None:
-        return int(tok.eos_token_id)
     vocab = tok.get_vocab() if hasattr(tok, "get_vocab") else {}
     if "<|endoftext|>" in vocab:
         return int(vocab["<|endoftext|>"])
+    eos = getattr(tok, "eos_token_id", None)
+    if eos is not None and int(eos) != vocab.get("<|im_end|>"):
+        return int(eos)
     return get_pad_id(tok)
 
 
