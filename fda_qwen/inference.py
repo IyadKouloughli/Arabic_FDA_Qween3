@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Set, Tuple
 import torch
 import torch.nn.functional as F
 
-from .constants import CHAR2ID, ID2MARKS, MAX_SLOTS, N_CLS, UNK_IN
+from .constants import CHAR2ID, ID2MARKS, MAX_SLOTS, N_CLS, UNK_IN, is_mark
 from .factorize import (
     align_slots,
     collate,
@@ -204,7 +204,7 @@ def generate_diacritized(
     """Autoregressively generate continuation tokens together with predicted slot diacritics."""
     model.eval()
     if plain_prompt is None:
-        plain_prompt = bool(chat)
+        plain_prompt = bool(chat) or not any(is_mark(c) for c in prompt)
     device = next(model.parameters()).device
     _, _, lm_head = model._lm_parts()
     lm_dtype = next((p.dtype for p in lm_head.parameters()), next(model.parameters()).dtype)

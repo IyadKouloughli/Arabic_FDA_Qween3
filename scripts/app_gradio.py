@@ -88,7 +88,9 @@ def _extract_raw_marks(text: str):
 def _run_chunked(tok, text: str, fn, max_chunk_tokens: int = 384) -> str:
     if not text.strip():
         return ""
-    if len(tok(text, add_special_tokens=False)["input_ids"]) <= max_chunk_tokens:
+    def _ntok(s: str) -> int:
+        return len(tok(factorize(s)[0], add_special_tokens=False)["input_ids"])
+    if _ntok(text) <= max_chunk_tokens:
         return fn(text)
     spans = [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
     if not spans:
@@ -103,7 +105,7 @@ def _run_chunked(tok, text: str, fn, max_chunk_tokens: int = 384) -> str:
             continue
         end_i = idx
         while end_i > start_i:
-            if len(tok(text[spans[start_i][0] : spans[end_i][1]], add_special_tokens=False)["input_ids"]) <= max_chunk_tokens:
+            if _ntok(text[spans[start_i][0] : spans[end_i][1]]) <= max_chunk_tokens:
                 break
             end_i -= 1
         out_parts.append(fn(text[spans[start_i][0] : spans[end_i][1]]))
