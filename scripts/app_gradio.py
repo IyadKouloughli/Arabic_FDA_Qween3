@@ -1,7 +1,9 @@
 """Gradio web UI for testing QwenFDA (diacritization, generation, correction, partial completion)."""
 
 import argparse
+import re
 import threading
+import unicodedata
 import torch
 
 from _common import (
@@ -12,7 +14,11 @@ from _common import (
 )
 from fda_qwen import (
     CHAR2ID,
+    ID2MARKS,
     MAX_SLOTS,
+    N_CLS,
+    OTHER,
+    TATWEEL,
     QwenFDA,
     align_slots,
     collate,
@@ -21,6 +27,7 @@ from fda_qwen import (
     factorize,
     generate_diacritized,
     get_pad_id,
+    is_mark,
     load_fda_checkpoint,
     rebuild_text,
 )
@@ -62,68 +69,126 @@ def _load_model(args):
     return model, tok
 
 
+def _extract_raw_marks(text: str):
+    """Return NFC surface string and exact per-surface-char combining mark strings."""
+    text = unicodedata.normalize("NFC", text)
+    surf, marks = [], []
+    for ch in text:
+        if ch == TATWEEL:
+            continue
+        if is_mark(ch):
+            if marks:
+                marks[-1] += ch
+        else:
+            surf.append(ch)
+            marks.append("")
+    return "".join(surf), marks
+
+
+def _run_chunked(tok, text: str, fn, max_chunk_tokens: int = 384) -> str:
+    if not text.strip():
+        return ""
+    if len(tok(text, add_special_tokens=False)["input_ids"]) <= max_chunk_tokens:
+        return fn(text)
+    spans = [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+    if not spans:
+        return text
+    out_parts = [text[: spans[0][0]]] if spans[0][0] > 0 else []
+    start_i = idx = 0
+    while idx < len(spans):
+        end_word = text[spans[idx][0] : spans[idx][1]]
+        at_punct = end_word[-1] in (".", "،", "؛", "!", "؟", ":")
+        if not (idx == len(spans) - 1 or (idx - start_i + 1) >= 45 or (at_punct and (idx - start_i + 1) >= 15)):
+            idx += 1
+            continue
+        end_i = idx
+        while end_i > start_i:
+            if len(tok(text[spans[start_i][0] : spans[end_i][1]], add_special_tokens=False)["input_ids"]) <= max_chunk_tokens:
+                break
+            end_i -= 1
+        out_parts.append(fn(text[spans[start_i][0] : spans[end_i][1]]))
+        if end_i + 1 < len(spans):
+            out_parts.append(text[spans[end_i][1] : spans[end_i + 1][0]])
+        elif spans[end_i][1] < len(text):
+            out_parts.append(text[spans[end_i][1] :])
+        start_i = idx = end_i + 1
+    return "".join(out_parts)
+
+
 @torch.no_grad()
 def _correct_in_place(model: QwenFDA, tok, noisy_text: str) -> str:
-    if not noisy_text.strip():
-        return ""
-    device = next(model.parameters()).device
-    surface, _ = factorize(noisy_text)
-    _, token_chars = align_slots(tok, surface)
-    ids, diac_in, labels, ch_ids = encode(tok, noisy_text, plain=False)
-    if not ids:
-        return surface
-    batch = collate([(ids, diac_in, labels, ch_ids)], get_pad_id(tok))
-    batch_dev = {k: v.to(device) for k, v in batch.items()}
-    with _infer_autocast_ctx(model, device):
-        ctx = model(**batch_dev, corrupt_p=0.0, drop_p=0.0, tok_drop_p=0.0, mode="causal")["ctx"]
-        out_cls = [0] * len(surface)
-        for t, own in enumerate(token_chars):
-            ar_slots = [s for s, ch in enumerate(batch["char_ids"][0, t].tolist()) if ch >= 2]
-            if not ar_slots:
-                continue
-            s_idx = torch.tensor(ar_slots, dtype=torch.long, device=device)
-            c_idx = batch_dev["char_ids"][0, t, s_idx]
-            preds = model.head_logits(ctx[:, t].expand(len(ar_slots), -1), s_idx, c_idx).argmax(dim=-1)
-            for s, p in zip(ar_slots, preds.tolist()):
-                out_cls[own[s]] = p
-    return rebuild_text(surface, out_cls)
+    def _single(chunk: str) -> str:
+        device = next(model.parameters()).device
+        surface, _ = factorize(chunk)
+        _, token_chars = align_slots(tok, surface)
+        ids, diac_in, labels, ch_ids = encode(tok, chunk, plain=False)
+        if not ids:
+            return surface
+        batch = collate([(ids, diac_in, labels, ch_ids)], get_pad_id(tok))
+        batch_dev = {k: v.to(device) for k, v in batch.items()}
+        with _infer_autocast_ctx(model, device):
+            ctx = model(**batch_dev, corrupt_p=0.0, drop_p=0.0, tok_drop_p=0.0, mode="causal")["ctx"]
+            out_cls = [0] * len(surface)
+            for t, own in enumerate(token_chars):
+                ar_slots = [s for s, ch in enumerate(batch["char_ids"][0, t].tolist()) if ch >= 2]
+                if not ar_slots:
+                    continue
+                s_idx = torch.tensor(ar_slots, dtype=torch.long, device=device)
+                c_idx = batch_dev["char_ids"][0, t, s_idx]
+                preds = model.head_logits(ctx[:, t].expand(len(ar_slots), -1), s_idx, c_idx).argmax(dim=-1)
+                for s, p in zip(ar_slots, preds.tolist()):
+                    out_cls[own[s]] = p
+        return rebuild_text(surface, out_cls)
+
+    return _run_chunked(tok, noisy_text, _single)
 
 
 @torch.no_grad()
 def _complete_partial(model: QwenFDA, tok, partial_text: str) -> str:
-    if not partial_text.strip():
-        return ""
-    device = next(model.parameters()).device
-    surface, cls = factorize(partial_text)
-    ids, token_chars = align_slots(tok, surface, max_slots=MAX_SLOTS)
-    if not ids:
-        return surface
+    def _single(chunk: str) -> str:
+        device = next(model.parameters()).device
+        surface, cls = factorize(chunk)
+        _, raw_marks = _extract_raw_marks(chunk)
+        ids, token_chars = align_slots(tok, surface, max_slots=MAX_SLOTS)
+        if not ids:
+            return surface
 
-    emb = model.lm.get_input_embeddings()(torch.tensor([ids], dtype=torch.long, device=device))
-    h_prev = torch.zeros(1, model.lm.config.hidden_size, dtype=torch.float32, device=device)
-    past = None
-    out_cls = list(cls)
+        emb = model.lm.get_input_embeddings()(torch.tensor([ids], dtype=torch.long, device=device))
+        h_prev = torch.zeros(1, model.lm.config.hidden_size, dtype=torch.float32, device=device)
+        past = None
+        out_cls = list(cls)
 
-    with _infer_autocast_ctx(model, device):
-        for t, own in enumerate(token_chars):
-            char_row = [CHAR2ID.get(surface[c], 1) for c in own] if own else [0]
-            n_real = len(char_row)
-            diac_t, preds_map = _predict_token_slots(
-                model, h_prev + model._tok_feat(emb[:, t]), char_row, n_real, MAX_SLOTS
-            )
-            for s, c_pos in enumerate(own):
-                if cls[c_pos] > 0:
-                    diac_t[0, 0, s] = cls[c_pos] + 1
-                elif s in preds_map:
-                    out_cls[c_pos] = preds_map[s]
+        with _infer_autocast_ctx(model, device):
+            for t, own in enumerate(token_chars):
+                char_row = [CHAR2ID.get(surface[c], 1) for c in own] if own else [0]
+                n_real = len(char_row)
+                diac_t, preds_map = _predict_token_slots(
+                    model, h_prev + model._tok_feat(emb[:, t]), char_row, n_real, MAX_SLOTS
+                )
+                for s, c_pos in enumerate(own):
+                    if cls[c_pos] > 0:
+                        diac_t[0, 0, s] = cls[c_pos] + 1
+                    elif s in preds_map:
+                        out_cls[c_pos] = preds_map[s]
 
-            if t + 1 < len(ids):
-                ch_t = torch.zeros(1, 1, MAX_SLOTS, dtype=torch.long, device=device)
-                ch_t[0, 0, :n_real] = torch.tensor(char_row, dtype=torch.long, device=device)
-                x_t = emb[:, t : t + 1] + model.fda(diac_t, ch_t).to(emb.dtype)
-                _, h_t, past = model._run_backbone(x_t, past_key_values=past, use_cache=True)
-                h_prev = h_t[:, 0]
-    return rebuild_text(surface, out_cls)
+                if t + 1 < len(ids):
+                    ch_t = torch.zeros(1, 1, MAX_SLOTS, dtype=torch.long, device=device)
+                    ch_t[0, 0, :n_real] = torch.tensor(char_row, dtype=torch.long, device=device)
+                    x_t = emb[:, t : t + 1] + model.fda(diac_t, ch_t).to(emb.dtype)
+                    _, h_t, past = model._run_backbone(x_t, past_key_values=past, use_cache=True)
+                    h_prev = h_t[:, 0]
+
+        rebuilt = []
+        for idx_c, (ch, c) in enumerate(zip(surface, out_cls)):
+            if c == OTHER:
+                rebuilt.append(ch + raw_marks[idx_c])
+            elif 0 <= c < N_CLS:
+                rebuilt.append(ch + ID2MARKS[c])
+            else:
+                rebuilt.append(ch)
+        return "".join(rebuilt)
+
+    return _run_chunked(tok, partial_text, _single)
 
 
 def main() -> None:

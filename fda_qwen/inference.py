@@ -194,7 +194,7 @@ def generate_diacritized(
     prompt: str,
     max_new_tokens: int = 32,
     max_slots: int = MAX_SLOTS,
-    plain_prompt: bool = False,
+    plain_prompt: Optional[bool] = None,
     stop_ids: Optional[Set[int]] = None,
     temperature: float = 0.0,
     top_p: float = 1.0,
@@ -203,6 +203,8 @@ def generate_diacritized(
 ) -> str:
     """Autoregressively generate continuation tokens together with predicted slot diacritics."""
     model.eval()
+    if plain_prompt is None:
+        plain_prompt = bool(chat)
     device = next(model.parameters()).device
     _, _, lm_head = model._lm_parts()
     lm_dtype = next((p.dtype for p in lm_head.parameters()), next(model.parameters()).dtype)
