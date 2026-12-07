@@ -33,6 +33,7 @@ from .factorize import (
     encode,
     encode_prefix_pair,
     factorize,
+    get_control_ids,
     get_pad_id,
     get_sep_id,
     get_stop_ids,

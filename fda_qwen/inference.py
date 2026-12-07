@@ -13,6 +13,7 @@ from .factorize import (
     collate,
     encode,
     factorize,
+    get_control_ids,
     get_pad_id,
     get_sep_id,
     get_stop_ids,
@@ -235,6 +236,7 @@ def generate_diacritized(
     gen_ids: List[int] = []
     prev_clean = ""
     pieces = [] if used_chat else [prompt]
+    ctrl_ids = get_control_ids(tok)
     with _infer_autocast_ctx(model, device):
         emb = model.lm.get_input_embeddings()(batch["input_ids"].to(device))
         x = emb + model.fda(batch["diac_in"].to(device), batch["char_ids"].to(device)).to(emb.dtype)
@@ -254,26 +256,32 @@ def generate_diacritized(
                 prev_clean = curr_clean
             else:
                 new_piece = ""
-            non_ws = [c for c in new_piece if not c.isspace()][:max_slots]
-            char_row = [CHAR2ID.get(c, 1) for c in non_ws] if non_ws else [0]
-            n_real = len(char_row)
             next_t = torch.tensor([[next_id]], dtype=torch.long, device=device)
             emb_next = model.lm.get_input_embeddings()(next_t)
-            diac_t, preds_map = _predict_token_slots(
-                model, h_prev + model._tok_feat(emb_next[:, 0]), char_row, n_real, max_slots
-            )
-            if new_piece:
-                non_ws_idx, rebuilt = 0, []
-                for ch in new_piece:
-                    if not ch.isspace() and non_ws_idx < n_real:
-                        c_pred = preds_map.get(non_ws_idx, 0)
-                        rebuilt.append(ch + (ID2MARKS[c_pred] if 0 <= c_pred < N_CLS else ""))
-                        non_ws_idx += 1
-                    else:
-                        rebuilt.append(ch)
-                pieces.append("".join(rebuilt))
-            ch_t = torch.zeros(1, 1, max_slots, dtype=torch.long, device=device)
-            ch_t[0, 0, :n_real] = torch.tensor(char_row, dtype=torch.long, device=device)
+            if next_id in ctrl_ids:
+                diac_t = torch.zeros(1, 1, max_slots, dtype=torch.long, device=device)
+                ch_t = torch.zeros(1, 1, max_slots, dtype=torch.long, device=device)
+                if new_piece:
+                    pieces.append(new_piece)
+            else:
+                non_ws = [c for c in new_piece if not c.isspace()][:max_slots]
+                char_row = [CHAR2ID.get(c, 1) for c in non_ws] if non_ws else [0]
+                n_real = len(char_row)
+                diac_t, preds_map = _predict_token_slots(
+                    model, h_prev + model._tok_feat(emb_next[:, 0]), char_row, n_real, max_slots
+                )
+                if new_piece:
+                    non_ws_idx, rebuilt = 0, []
+                    for ch in new_piece:
+                        if not ch.isspace() and non_ws_idx < n_real:
+                            c_pred = preds_map.get(non_ws_idx, 0)
+                            rebuilt.append(ch + (ID2MARKS[c_pred] if 0 <= c_pred < N_CLS else ""))
+                            non_ws_idx += 1
+                        else:
+                            rebuilt.append(ch)
+                    pieces.append("".join(rebuilt))
+                ch_t = torch.zeros(1, 1, max_slots, dtype=torch.long, device=device)
+                ch_t[0, 0, :n_real] = torch.tensor(char_row, dtype=torch.long, device=device)
             x_next = emb_next + model.fda(diac_t, ch_t).to(emb_next.dtype)
             last_hidden, h_t, past = model._run_backbone(x_next, past_key_values=past, use_cache=True)
             h_prev = h_t[:, 0]

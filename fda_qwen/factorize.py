@@ -41,6 +41,22 @@ def get_sep_id(tok) -> int:
     return get_pad_id(tok)
 
 
+def get_control_ids(tok) -> Set[int]:
+    """Return all special/control token ids (e.g. <|im_start|>, <|im_end|>, <think>, </think>)."""
+    ids: Set[int] = set()
+    for x in getattr(tok, "all_special_ids", []) or []:
+        if x is not None:
+            ids.add(int(x))
+    added = getattr(tok, "added_tokens_decoder", None)
+    if isinstance(added, dict):
+        ids.update(int(k) for k in added.keys())
+    vocab = tok.get_vocab() if hasattr(tok, "get_vocab") else {}
+    for cand in ("<|endoftext|>", "<|im_start|>", "<|im_end|>", "<think>", "</think>"):
+        if cand in vocab:
+            ids.add(int(vocab[cand]))
+    return ids
+
+
 def get_stop_ids(tok, model=None) -> Set[int]:
     """Return generation stop token ids (tokenizer/config eos + Qwen3 special stop tokens)."""
     ids: Set[int] = set()
@@ -105,9 +121,14 @@ def encode(
     """Encode a text line into (input_ids, in_slots, labels, char_ids)."""
     surface, cls = factorize(text)
     ids, token_chars = align_slots(tok, surface, max_slots=max_slots)
+    ctrl_ids = get_control_ids(tok)
     in_slots, labels, chars = [], [], []
-    for own in token_chars:
-        if own:
+    for tid, own in zip(ids, token_chars):
+        if tid in ctrl_ids:
+            in_slots.append([0])
+            labels.append([])
+            chars.append([0])
+        elif own:
             ch_ids = [CHAR2ID.get(surface[c], 1) for c in own]
             in_slots.append([
                 UNK_IN if (plain or ch_id < 2) else (OTHER_IN if cls[c] == OTHER else cls[c] + 1)
