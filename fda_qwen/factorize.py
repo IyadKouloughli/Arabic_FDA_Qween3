@@ -12,7 +12,6 @@ from .constants import (
     MAX_SLOTS,
     N_CLS,
     OTHER,
-    OTHER_IN,
     TATWEEL,
     UNK_IN,
     is_mark,
@@ -131,7 +130,7 @@ def encode(
         elif own:
             ch_ids = [CHAR2ID.get(surface[c], 1) for c in own]
             in_slots.append([
-                UNK_IN if (plain or ch_id < 2) else (OTHER_IN if cls[c] == OTHER else cls[c] + 1)
+                UNK_IN if (plain or ch_id < 2 or cls[c] == OTHER) else (cls[c] + 1)
                 for c, ch_id in zip(own, ch_ids)
             ])
             labels.append([

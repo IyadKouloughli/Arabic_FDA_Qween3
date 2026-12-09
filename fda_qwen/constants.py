@@ -69,10 +69,9 @@ ID2MARKS = [
 ]
 
 N_CLS = len(COMBOS)       # 17 predicted classes, ids 0..16
-OTHER = N_CLS             # factorize internal class 17, label -100
-OTHER_IN = N_CLS + 1      # 18: unknown mark combination in diac_in
-UNK_IN = N_CLS + 2        # 19: neutral/missing diacritic (plain, drop_p, bidirectional, non-Arabic)
-N_IN = N_CLS + 3          # 20: 0=pad, 1..17=cls+1, 18=OTHER_IN, 19=UNK_IN
+OTHER = N_CLS             # internal sentinel for unmapped marks, label -100
+UNK_IN = N_CLS + 1        # 18: neutral/missing diacritic (plain, drop_p, bidirectional, non-Arabic)
+N_IN = N_CLS + 2          # 19: 0=pad, 1..17=cls+1, 18=UNK_IN
 MAX_SLOTS = 16
 
 CHARS = [chr(c) for c in range(0x0621, 0x064B)] + [chr(0x0671)]

@@ -15,13 +15,15 @@ and enforces 0 overlap against `unified_eval_datasets/*` and `val_diac.txt`.
 """
 
 import argparse
+import csv
+import glob
 import json
 import os
 import random
 import re
 import shutil
 import unicodedata
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from _common import WORKSPACE_ROOT, configure_utf8_stdio, resolve_path
 from fda_qwen.constants import CHAR2ID, OTHER, TATWEEL, is_mark
@@ -85,6 +87,8 @@ def analyze_line(text: str) -> Tuple[str, int, float, float, int]:
     ar_words = bare_bad = 0
     cur_l = cur_m = 0
     for ch, c in zip(surf + " ", cls + [0]):
+        if c == OTHER:
+            other += 1
         if ch.isspace():
             if cur_l > 0:
                 ar_words += 1
@@ -94,9 +98,7 @@ def analyze_line(text: str) -> Tuple[str, int, float, float, int]:
         elif CHAR2ID.get(ch, 1) >= 2:
             cur_l += 1
             ar_letters += 1
-            if c == OTHER:
-                other += 1
-            elif c > 0:
+            if c != OTHER and c > 0:
                 marked += 1
                 cur_m += 1
     mark_ratio = marked / max(ar_letters, 1)
@@ -118,44 +120,64 @@ def load_eval_surfaces(eval_dir: str) -> Set[str]:
     return surfaces
 
 
+def _iter_open_hadith_col1(open_hadith_dir: str) -> Iterable[str]:
+    """Yield raw Hadith text (column 1) from all `*mushakkala*.csv` files."""
+    for fp in sorted(glob.glob(os.path.join(open_hadith_dir, "*", "*mushakkala*.csv"))):
+        with open(fp, "r", encoding="utf-8", errors="replace") as f:
+            for row in csv.reader(f):
+                if len(row) >= 2 and row[1].strip():
+                    yield row[1]
+
+
+def _iter_file_lines(src_path: str) -> Iterable[str]:
+    with open(src_path, "r", encoding="utf-8", errors="replace") as f:
+        for ln in f:
+            yield ln
+
+
 def sample_clean_diac(
-    src_path: str,
+    src_path: Optional[str],
     word_budget: int,
     banned_surfaces: Set[str],
     min_words: int = 4,
     min_mark_ratio: float = 0.65,
-    max_other_ratio: float = 0.01,
+    max_other_ratio: float = 0.0,
     require_zero_bare_words: bool = True,
     apply_eulogy_fix: bool = False,
     max_scan: Optional[int] = None,
     seed: int = 42,
+    lines_iter: Optional[Iterable[str]] = None,
 ) -> Tuple[List[str], int, int]:
-    """Stream `src_path`, clean + filter lines, and sample up to `word_budget` words."""
+    """Stream `src_path` (or `lines_iter`), clean + filter lines, and sample up to `word_budget` words."""
     candidates: List[Tuple[str, str, str, int]] = []
     scanned = 0
-    with open(src_path, "r", encoding="utf-8", errors="replace") as f:
-        for ln in f:
-            scanned += 1
-            if max_scan and scanned > max_scan:
-                break
-            raw = ln.strip()
-            if not raw:
-                continue
-            cleaned_raw = preprocess_strict_arabic(raw)
-            if not cleaned_raw:
-                continue
-            raw_surf = factorize(cleaned_raw)[0]
-            if raw_surf in banned_surfaces:
-                continue
-            text = vocalize_eulogies(cleaned_raw) if apply_eulogy_fix else cleaned_raw
-            surf, ar_words, mark_r, other_r, bare_bad = analyze_line(text)
-            if ar_words < min_words or mark_r < min_mark_ratio or other_r >= max_other_ratio:
-                continue
-            if require_zero_bare_words and bare_bad > 0:
-                continue
-            if surf in banned_surfaces:
-                continue
-            candidates.append((text, raw_surf, surf, ar_words))
+    stream = lines_iter if lines_iter is not None else _iter_file_lines(src_path or "")
+    for ln in stream:
+        scanned += 1
+        if max_scan and scanned > max_scan:
+            break
+        raw = ln.strip()
+        if not raw:
+            continue
+        cleaned_raw = preprocess_strict_arabic(raw)
+        if not cleaned_raw:
+            continue
+        raw_surf = factorize(cleaned_raw)[0]
+        if raw_surf in banned_surfaces:
+            continue
+        text = vocalize_eulogies(cleaned_raw) if apply_eulogy_fix else cleaned_raw
+        surf, ar_words, mark_r, other_r, bare_bad = analyze_line(text)
+        if ar_words < min_words or mark_r < min_mark_ratio:
+            continue
+        if max_other_ratio == 0.0 and other_r > 0.0:
+            continue
+        if max_other_ratio > 0.0 and other_r >= max_other_ratio:
+            continue
+        if require_zero_bare_words and bare_bad > 0:
+            continue
+        if surf in banned_surfaces:
+            continue
+        candidates.append((text, raw_surf, surf, ar_words))
 
     rng = random.Random(seed)
     rng.shuffle(candidates)
@@ -215,7 +237,8 @@ def main() -> None:
     configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Build strict-Arabic deduplicated ~5M training mix.")
     parser.add_argument("--out_dir", default="data")
-    parser.add_argument("--hadith_words", type=int, default=1_800_000)
+    parser.add_argument("--hadith_source", choices=["legacy", "open_hadith"], default="open_hadith")
+    parser.add_argument("--hadith_words", type=int, default=0, help="0 = keep all clean Hadith lines.")
     parser.add_argument("--tashkeela_words", type=int, default=2_200_000)
     parser.add_argument("--msa_words", type=int, default=1_000_000)
     parser.add_argument("--plain_words", type=int, default=2_500_000)
@@ -274,16 +297,34 @@ def main() -> None:
     with open(val_path, "w", encoding="utf-8") as vf:
         vf.write("\n".join(val_lines) + "\n")
 
-    h_rows, h_scan, h_words = sample_clean_diac(
-        hadith_train,
-        word_budget=args.hadith_words,
-        banned_surfaces=banned,
-        min_words=args.min_words,
-        min_mark_ratio=args.min_mark_ratio,
-        require_zero_bare_words=True,
-        apply_eulogy_fix=True,
-        seed=args.seed,
-    )
+    if args.hadith_source == "open_hadith":
+        open_hadith_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "hadith_data",
+            "Open-Hadith-Data-master",
+        )
+        h_rows, h_scan, h_words = sample_clean_diac(
+            None,
+            word_budget=args.hadith_words,
+            banned_surfaces=banned,
+            min_words=args.min_words,
+            min_mark_ratio=args.min_mark_ratio,
+            require_zero_bare_words=True,
+            apply_eulogy_fix=True,
+            seed=args.seed,
+            lines_iter=_iter_open_hadith_col1(open_hadith_dir),
+        )
+    else:
+        h_rows, h_scan, h_words = sample_clean_diac(
+            hadith_train,
+            word_budget=args.hadith_words,
+            banned_surfaces=banned,
+            min_words=args.min_words,
+            min_mark_ratio=args.min_mark_ratio,
+            require_zero_bare_words=True,
+            apply_eulogy_fix=True,
+            seed=args.seed,
+        )
     t_rows, t_scan, t_words = sample_clean_diac(
         tash_train,
         word_budget=args.tashkeela_words,
