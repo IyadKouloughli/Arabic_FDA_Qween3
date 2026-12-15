@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>القيم</title>
+<meta name="claude:search" content="موقع تعريفي بنموذج القيم لتشكيل النص العربي والإجابة عن أسئلة الحديث (الدرجة والسند والرواة). صفحة فاتحة بخط أميري، والحركات بالأحمر كالمخطوطات، مع عرض حي لمحادثة وصفحة محادثة ثانية. Arabic diacritization and hadith assistant landing page.">
+<meta name="description" content="نموذج لغوي يضيف التشكيل إلى النصوص العربية ويجيب عن أسئلة الحديث: الدرجة والسند والرواة، بإجابات مشكولة.">
+<meta name="theme-color" content="#F1F3EF">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/landing.css">
+</head>
+<body>
+
+<header class="top" id="topbar">
+  <div class="top-in">
+    <a class="brand" href="index.html" aria-label="القيم — الرئيسية"><svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#0F3D33"/><path d="M33 23.5a5 5 0 1 0-5 5h5v3a10 10 0 0 1-20 0v-3" fill="none" stroke="#F1F3EF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="10.5" r="2.8" fill="#F4977F"/><circle cx="32.5" cy="10.5" r="2.8" fill="#F4977F"/></svg><span>القيم</span></a>
+    <nav class="nav" aria-label="التنقل الرئيسي">
+      <a href="#capabilities">القدرات</a>
+      <a href="#how">كيف يعمل</a>
+      <a href="#start">ابدأ</a>
+    </nav>
+    <a class="btn btn-p btn-s" href="app.html">جرّب الآن</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-in">
+      <div class="copy">
+        <p class="kick">نموذج لغوي عربي</p>
+        <h1 class="h1" id="hl">
+          <span class="w">النَّصُّ</span>
+          <span class="w">العَرَبِيُّ</span>
+          <span class="br" aria-hidden="true"></span>
+          <span class="w">مُشَكَّلًا</span>
+          <span class="w">بِدِقَّةٍ</span>
+        </h1>
+        <p class="lead">يضيف «القيم» التشكيل إلى أي نص عربي، ويجيب عن أسئلة الحديث: درجةً وسندًا ورواةً، بإجابات مشكولة جاهزة للقراءة.</p>
+        <div class="ctas">
+          <a class="btn btn-p" href="app.html">ابدأ الآن <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+          <a class="btn btn-g" href="#how">كيف يعمل</a>
+        </div>
+        <div class="swrow">
+          <span class="swl">شاهد الفرق في العنوان</span>
+          <button class="sw" id="sw" type="button" aria-pressed="false">
+            <span id="swPlain" class="act">بلا تشكيل</span>
+            <span class="tr" aria-hidden="true"><span class="kn"></span></span>
+            <span id="swVocal">مُشَكَّل</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="demo" id="demo" role="group" aria-label="عرض حيّ لمحادثة مع النموذج">
+          <div class="dm-bar">
+            <span class="dm-brand"><svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#0F3D33"/><path d="M33 23.5a5 5 0 1 0-5 5h5v3a10 10 0 0 1-20 0v-3" fill="none" stroke="#F1F3EF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="10.5" r="2.8" fill="#F4977F"/><circle cx="32.5" cy="10.5" r="2.8" fill="#F4977F"/></svg><b>القيم</b></span>
+            <span class="dm-mode" id="dmMode">تشكيل النص</span>
+          </div>
+          <div class="dm-tabs" role="group" aria-label="اختر مثالًا للعرض">
+            <span class="dm-try">جرّب مثالًا</span>
+            <button class="dm-tab" type="button" data-i="0" aria-pressed="true">تشكيل نص</button>
+            <button class="dm-tab" type="button" data-i="1" aria-pressed="false">درجة حديث</button>
+            <button class="dm-tab" type="button" data-i="2" aria-pressed="false">سند حديث</button>
+          </div>
+          <div class="dm-body">
+            <div class="dm-msg user" id="dmUser"><div class="dm-bub" id="dmUserTxt">ذهب الولد إلى المدرسة</div></div>
+            <div class="dm-msg bot" id="dmBot">
+              <div class="dm-av" aria-hidden="true"><i></i></div>
+              <div class="dm-botbody">
+                <p class="dm-tag" id="dmTag">نص مشكول</p>
+                <div class="dm-load" id="dmLoad" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+                <p class="dm-txt" id="dmBotTxt">ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ</p>
+              </div>
+            </div>
+          </div>
+          <div class="dm-box" aria-hidden="true">
+           <div class="dm-box-in">
+            <div class="dm-input empty" id="dmInput"><span class="dm-ph">اكتب أو الصق النص العربي الذي تريد تشكيله…</span><span id="dmType"></span><span class="dm-caret"></span></div>
+            <div class="dm-tools">
+              <span class="dm-chip on" id="dmChipT">تشكيل النص</span>
+              <span class="dm-chip" id="dmChipH">أسئلة الحديث</span>
+              <span class="dm-send idle" id="dmSend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+            </div>
+           </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip" aria-label="ما يقدمه النموذج">
+    <ul class="strip-in">
+      <li><b>تشكيل كامل</b><span>فتحة وضمة وكسرة وسكون وشدّة وتنوين</span></li>
+      <li><b>درجة الحديث</b><span>صحيح أو حسن أو ضعيف، مع بيان من أخرجه</span></li>
+      <li><b>السند والرواة</b><span>سلسلة النقل وتراجم من رووه</span></li>
+    </ul>
+  </section>
+
+  <section id="capabilities" class="sec">
+    <div class="wrap">
+      <header class="sh"><p class="kick">القدرات</p><h2 class="h2">أداتان لغويتان في نموذج واحد</h2></header>
+
+      <article class="cap">
+        <div class="cap-t">
+          <span class="cap-n ink">١</span>
+          <h3>تشكيل النصوص</h3>
+          <p>أدخل نصًا عربيًا خاليًا من الحركات، فيعيده النموذج مشكولًا بالكامل، جاهزًا للقراءة والنشر.</p>
+        </div>
+        <div class="cap-x">
+          <div class="ba">
+            <div class="row bf"><span class="rl">قبل</span><span class="rt">ذهب الولد إلى المدرسة</span></div>
+            <div class="row af"><span class="rl">بعد</span><span class="rt ink">ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="cap">
+        <div class="cap-t">
+          <span class="cap-n ink">٢</span>
+          <h3>أسئلة الحديث</h3>
+          <p>اسأل عن درجة الحديث أو سنده أو رواته، وتأتيك الإجابة مشكولة.</p>
+          <ul class="tags"><li>درجة الحديث</li><li>سند الحديث</li><li>الرواة</li></ul>
+        </div>
+        <div class="cap-x">
+          <div class="qa">
+            <p class="lab">سؤال</p>
+            <p class="qt ink">مَا دَرَجَةُ حَدِيثِ «إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ»؟</p>
+            <p class="lab">جواب</p>
+            <p class="qt ink">حَدِيثٌ صَحِيحٌ، مُتَّفَقٌ عَلَيْهِ؛ رَوَاهُ البُخَارِيُّ وَمُسْلِمٌ.</p>
+            <span class="ex">مثال توضيحي</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="how" class="sec">
+    <div class="wrap">
+      <header class="sh"><p class="kick">طريقة الاستخدام</p><h2 class="h2">ثلاث خطوات فقط</h2></header>
+      <ol class="steps">
+        <li><span class="nb ink">١</span><h3>اختر ما تحتاجه</h3><p>تشكيل نص، أو سؤال في الحديث.</p></li>
+        <li><span class="nb ink">٢</span><h3>اكتب نصك أو سؤالك</h3><p>الصق النص أو اكتب السؤال في حقل المحادثة.</p></li>
+        <li><span class="nb ink">٣</span><h3>استلم الإجابة مشكولة</h3><p>تظهر النتيجة بتشكيل كامل، وتنسخها بنقرة واحدة.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="start" class="band dark">
+    <div class="band-in">
+      <h2 class="ink">جَرِّبِ النَّمُوذَجَ الآنَ</h2>
+      <p>أدخل نصًا لتشكيله، أو اسأل عن حديث تريد معرفة درجته أو سنده.</p>
+      <a class="btn btn-l" href="app.html">ابدأ المحادثة <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer class="ft">
+  <div class="ft-in">
+    <a class="brand" href="index.html"><svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#0F3D33"/><path d="M33 23.5a5 5 0 1 0-5 5h5v3a10 10 0 0 1-20 0v-3" fill="none" stroke="#F1F3EF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="10.5" r="2.8" fill="#F4977F"/><circle cx="32.5" cy="10.5" r="2.8" fill="#F4977F"/></svg><span>القيم</span></a>
+    <p>نموذج لتشكيل النصوص العربية والإجابة عن أسئلة الحديث.</p>
+  </div>
+</footer>
+
+<script src="assets/js/ink.js" defer></script>
+<script src="assets/js/landing.js" defer></script>
+</body>
+</html>

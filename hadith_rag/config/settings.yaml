@@ -1,0 +1,50 @@
+paths:
+  data_dir: data
+  database: data/hadith.db
+  qdrant: data/qdrant
+  qdrant_local_e5: data/qdrant_local_e5_colab
+  profile: reports/data_profile.md
+  eval_queries: data/eval_queries.jsonl
+
+models:
+  embedder: BAAI/bge-m3
+  reranker: BAAI/bge-reranker-v2-m3
+  embedding_dimensions: 1024
+  max_input_tokens: 512
+  batch_size: 16
+  checkpoint_batches: 25
+  local_e5_embedder: mzahran1/arabic-english-e5-small-retrieval
+  local_e5_reranker: mzahran1/arabic-english-reranker-mminilm
+  local_e5_dimensions: 384
+  local_e5_max_input_tokens: 256
+  local_e5_batch_size: 8
+  local_e5_reranker_max_tokens: 512
+
+retrieval:
+  channel_limit: 50
+  rrf_k: 60
+  rrf_keep: 30
+  alternatives: 5
+  rerank_min_score: 0.0
+  similar_min_score: 0.8
+  chapter_ambiguity_margin: 0.05
+  chapter_dense_min_score: 0.5
+  list_order: id
+  fts_enabled: true
+  word_fts_enabled: true
+
+router:
+  provider: openai_compatible
+  model: gemini-3.5-flash-lite
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+  confidence_retrieve: 0.75
+  confidence_min: 0.5
+  temperature: 0
+  max_tokens: 700
+
+generation:
+  provider: openai_compatible
+  model: gemini-3.1-flash-lite
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+  temperature: 0.1
+  max_output_tokens: 1800

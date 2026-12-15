@@ -1,0 +1,63 @@
+/* القيم — الأساسيات المشتركة */
+:root {
+  /* ورق رمادي مخضرّ هادئ، حبر أخضر داكن، وأحمر المخطوطات للحركات فقط */
+  --paper: #F1F3EF;
+  --card: #FBFCFA;
+  --sage: #E3E9E3;
+  --ink: #14201B;
+  --ink2: #56645D;
+  --line: #D3DAD3;
+  --green: #0F3D33;
+  --green2: #1B5A4B;
+  --red: #B8341D;            /* حبر الحركات على الفاتح */
+  --coral: #F4977F;          /* الحركات على الأخضر الداكن */
+  --f-display: 'Amiri', 'Traditional Arabic', serif;
+  --f-body: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --f-text: 'Amiri', 'Traditional Arabic', serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; }
+/* أشرطة تمرير فاتحة ورفيعة تناسب الصفحة، حتى لو كان النظام في الوضع الداكن */
+* { scrollbar-width: thin; scrollbar-color: #B9C3BB transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #C3CCC4; border: 3px solid transparent; border-radius: 999px; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #A9B5AC; background-clip: content-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--f-body); font-size: 18px; line-height: 1.9;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+a { color: inherit; text-decoration: none; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img, svg { display: block; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--green2); outline-offset: 3px; }
+::selection { background: var(--green); color: var(--paper); }
+
+/* الحركات بالأحمر */
+.ink-on { position: relative; }
+.ink-m { position: absolute; inset: 0; font-family: 'AmiriM'; color: var(--red); pointer-events: none; user-select: none; -webkit-user-select: none; }
+.dark .ink-m { color: var(--coral); }
+
+.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--f-display); font-weight: 700; font-size: 32px; line-height: 1.5; letter-spacing: 0; }
+.brand .mk { flex: none; width: 34px; height: 34px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 26px; border: 1px solid transparent; border-radius: 10px;
+  font-family: var(--f-body); font-weight: 700; font-size: 17px; line-height: 1;
+  transition: background .2s, border-color .2s, color .2s;
+}
+.btn-p { background: var(--green); color: var(--paper); }
+.btn-p:hover { background: var(--green2); }
+.btn-g { background: transparent; border-color: var(--ink); color: var(--ink); }
+.btn-g:hover { background: var(--ink); color: var(--paper); }
+.btn-s { min-height: 42px; padding: 0 20px; font-size: 15px; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

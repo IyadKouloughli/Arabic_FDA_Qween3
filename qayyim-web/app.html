@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>القيم</title>
+<meta name="theme-color" content="#F1F3EF">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/chat.css">
+</head>
+<body class="app">
+
+<div class="shell" id="shell">
+
+  <!-- الشريط الجانبي: سجل المحادثات -->
+  <aside class="side" id="side" aria-label="المحادثات">
+    <div class="side-top">
+      <a class="brand" href="index.html" aria-label="القيم — الصفحة الرئيسية"><svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#0F3D33"/><path d="M33 23.5a5 5 0 1 0-5 5h5v3a10 10 0 0 1-20 0v-3" fill="none" stroke="#F1F3EF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="10.5" r="2.8" fill="#F4977F"/><circle cx="32.5" cy="10.5" r="2.8" fill="#F4977F"/></svg><span>القيم</span></a>
+      <button class="ib only-m" id="sideClose" type="button" aria-label="إغلاق القائمة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <button class="new" id="newChat" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      محادثة جديدة
+    </button>
+    <p class="hl">المحادثات السابقة</p>
+    <nav class="hist" id="hist" aria-label="المحادثات السابقة"></nav>
+    <div class="side-foot">
+      <a href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>
+        الصفحة الرئيسية
+      </a>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- المحادثة -->
+  <main class="main">
+    <header class="bar">
+      <button class="ib" id="menuBtn" type="button" aria-label="القائمة الجانبية" aria-controls="side" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <span class="modebadge" id="modeBadge">تشكيل النص</span>
+    </header>
+
+    <div class="feed" id="feed">
+      <div class="col">
+        <section class="welcome" id="welcome">
+          <svg class="mk big" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#0F3D33"/><path d="M33 23.5a5 5 0 1 0-5 5h5v3a10 10 0 0 1-20 0v-3" fill="none" stroke="#F1F3EF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="10.5" r="2.8" fill="#F4977F"/><circle cx="32.5" cy="10.5" r="2.8" fill="#F4977F"/></svg>
+          <h1 class="ink">بِمَاذَا أُعِينُكَ؟</h1>
+          <p>شكِّل أي نص عربي، أو اسأل عن درجة حديث وسنده ورواته.</p>
+          <div class="sug" id="sug">
+            <button type="button" data-mode="tashkeel" data-text="إن الله لا ينظر إلى صوركم وأموالكم ولكن ينظر إلى قلوبكم وأعمالكم">
+              <small>تشكيل النص</small>
+              إن الله لا ينظر إلى صوركم وأموالكم ولكن ينظر إلى قلوبكم وأعمالكم
+            </button>
+            <button type="button" data-mode="hadith" data-text="ما درجة حديث «إنما الأعمال بالنيات»؟">
+              <small>درجة الحديث</small>
+              ما درجة حديث «إنما الأعمال بالنيات»؟
+            </button>
+            <button type="button" data-mode="hadith" data-text="ما سند حديث «إنما الأعمال بالنيات»؟">
+              <small>سند الحديث</small>
+              ما سند حديث «إنما الأعمال بالنيات»؟
+            </button>
+            <button type="button" data-mode="hadith" data-text="من راوي حديث «إنما الأعمال بالنيات» من الصحابة؟">
+              <small>الرواة</small>
+              من راوي حديث «إنما الأعمال بالنيات» من الصحابة؟
+            </button>
+          </div>
+        </section>
+        <div class="thread" id="thread" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <div class="col">
+        <div class="box">
+          <label class="sr-only" for="input">رسالتك</label>
+          <textarea id="input" rows="1" placeholder="اكتب أو الصق النص العربي الذي تريد تشكيله…"></textarea>
+          <div class="tools">
+            <div class="modes" role="group" aria-label="اختر الوضع">
+              <button class="chip" type="button" data-mode="tashkeel" aria-pressed="true">تشكيل النص</button>
+              <button class="chip" type="button" data-mode="hadith" aria-pressed="false">أسئلة الحديث</button>
+            </div>
+            <button class="send" id="send" type="submit" aria-label="إرسال" disabled>
+              <svg id="icoSend" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              <svg id="icoStop" viewBox="0 0 24 24" fill="currentColor" hidden><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="fine">قد يُخطئ النموذج؛ تحقّق من الأحكام والأسانيد عند أهل الاختصاص.</p>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script src="assets/js/ink.js" defer></script>
+<script src="assets/js/config.js" defer></script>
+<script src="assets/js/chat.js" defer></script>
+</body>
+</html>
