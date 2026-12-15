@@ -89,6 +89,40 @@ def test_contextual_followup_uses_prior_hadith_and_returns_only_requested_book()
     assert details["answer"] == "الكتاب: سنن أبي داود"
 
 
+def test_contextual_followup_returns_book_and_grade_without_repeating_hadith():
+    hadith_text = "حدثنا رسول الله من قال في كتاب الله برأيه فأصاب فقد أخطأ"
+    record = {
+        "Book": "Sunan Abi Dawud",
+        "Chapter_Number": 26,
+        "Chapter_Title_Arabic": "باب الحث على طلب العلم",
+        "Arabic_Text": hadith_text,
+        "Grade": "Da'if (Al-Albani)",
+        "Reference": "https://example.test/3652",
+        "In-book reference": "Book 26, Hadith 12",
+    }
+    history = [{"role": "assistant", "text": f"نص الحديث: {hadith_text}"}]
+    router = FixedRouter(
+        RoutedQuery(
+            intents=["find_hadith", "book", "grade"],
+            hadith_text=hadith_text,
+            confidence=1.0,
+        )
+    )
+    with SQLiteStore(":memory:") as store:
+        store.rebuild([record], grade_category)
+        details = run_detailed(
+            "اعطني الكتاب والدرجة",
+            router,
+            RetrievalService(store),
+            history=history,
+        )
+
+    assert details["answer"] == (
+        "الكتاب: سنن أبي داود\n"
+        "الدرجة المسجلة: ضعيف"
+    )
+
+
 def test_end_to_end_uses_generator_with_only_retrieved_record_evidence():
     record = {
         "Book": "Sahih al-Bukhari",

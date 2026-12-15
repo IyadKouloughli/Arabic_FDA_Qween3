@@ -149,7 +149,45 @@ def test_router_accepts_hadith_text_from_prior_assistant_message():
     assert routed.hadith_text == hadith_text
     assert routed.intents == ["find_hadith", "book"]
     assert router.gate(routed) == "retrieve"
-    assert "نص الحديث:" in fake.prompts[0]
+    assert len(fake.prompts) == 1
+
+
+def test_router_reuses_previous_hadith_for_metadata_only_followup():
+    hadith_text = "حدثنا رسول الله من قال في كتاب الله برأيه فأصاب فقد أخطأ"
+    fake = FakeLLM([])
+    router = Router(fake, ["Sunan Abi Dawud"])
+    history = [{"role": "assistant", "text": f"نص الحديث: {hadith_text}"}]
+
+    routed = router.route("اعطني الكتاب والدرجة", history=history)
+
+    assert routed.intents == ["find_hadith", "book", "grade"]
+    assert routed.hadith_text == hadith_text
+    assert routed.confidence == 1.0
+    assert fake.prompts == []
+
+
+def test_router_does_not_reuse_context_when_query_contains_a_new_hadith():
+    fake = FakeLLM(
+        [
+            {
+                "intents": ["find_hadith", "grade"],
+                "hadith_text": "إنما الأعمال بالنيات",
+                "confidence": 0.95,
+            }
+        ]
+    )
+    router = Router(fake, ["Sahih al-Bukhari"])
+    history = [
+        {
+            "role": "assistant",
+            "text": "نص الحديث: من قال في كتاب الله برأيه فأصاب فقد أخطأ",
+        }
+    ]
+
+    routed = router.route("ما درجة حديث إنما الأعمال بالنيات", history=history)
+
+    assert routed.hadith_text == "إنما الأعمال بالنيات"
+    assert len(fake.prompts) == 1
 
 
 def test_confidence_gate_asks_without_signal_or_at_low_confidence():

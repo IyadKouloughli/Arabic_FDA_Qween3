@@ -1,5 +1,7 @@
 """Arabic request extraction and confidence gating."""
 
+from __future__ import annotations
+
 import json
 from typing import Any, Literal
 
@@ -81,6 +83,79 @@ def _is_hadith_text_grounded(
     return any(
         normalized_text in normalize_ar(message["text"])
         for message in history or []
+    )
+
+
+def _metadata_followup(
+    query: str,
+    history: list[dict[str, str]] | None,
+) -> RoutedQuery | None:
+    normalized_query = normalize_ar(query)
+    query_terms = set(normalized_query.split())
+    metadata_terms = {
+        "اعطني",
+        "اعطيني",
+        "اريد",
+        "اخبرني",
+        "قل",
+        "ما",
+        "من",
+        "هو",
+        "هي",
+        "هذا",
+        "هذه",
+        "ذلك",
+        "الحديث",
+        "حديث",
+        "السابق",
+        "السابقة",
+        "الكتاب",
+        "والكتاب",
+        "كتاب",
+        "الدرجة",
+        "والدرجة",
+        "درجة",
+        "صحته",
+        "والصحته",
+        "صحة",
+        "و",
+        "له",
+        "لهذا",
+        "لهذه",
+        "فيه",
+    }
+    if query_terms - metadata_terms:
+        return None
+
+    wants_book = bool({"الكتاب", "والكتاب", "كتاب"} & query_terms)
+    wants_grade = bool(
+        {"الدرجة", "والدرجة", "درجة", "صحته", "والصحته", "صحة"} & query_terms
+    )
+    if not (wants_book or wants_grade):
+        return None
+
+    previous_hadith = None
+    for message in reversed(history or []):
+        if message.get("role") != "assistant":
+            continue
+        for line in message.get("text", "").splitlines():
+            if line.startswith("نص الحديث:"):
+                previous_hadith = line.partition(":")[2].strip()
+                break
+        if previous_hadith:
+            break
+    if not previous_hadith:
+        return None
+
+    intents: list[Intent] = ["find_hadith"]
+    if wants_book:
+        intents.append("book")
+    if wants_grade:
+        intents.append("grade")
+    return RoutedQuery(
+        intents=intents,
+        hadith_text=previous_hadith,
+        confidence=1.0,
     )
 
 Intent = Literal[
@@ -168,6 +243,10 @@ class Router:
         query: str,
         history: list[dict[str, str]] | None = None,
     ) -> RoutedQuery:
+        metadata_followup = _metadata_followup(query, history)
+        if metadata_followup is not None:
+            return metadata_followup
+
         schema = _schema()
         prompt = _prompt(query, sorted(self.canonical_books), schema, history)
         last_error: Exception | None = None
