@@ -166,6 +166,26 @@ def test_router_reuses_previous_hadith_for_metadata_only_followup():
     assert fake.prompts == []
 
 
+def test_router_routes_other_books_followup_using_previous_hadith_and_book():
+    hadith_text = (
+        "حدثنا أحمد بن يونس قال قال رسول الله صلى الله عليه وسلم "
+        "لا يدخل الجنة من كان في قلبه مثقال حبة من خردل من كبر"
+    )
+    fake = FakeLLM([])
+    router = Router(fake, ["Sunan Ibn Majah", "Sunan Abi Dawud"])
+    history = [
+        {"role": "assistant", "text": f"نص الحديث: {hadith_text}"},
+        {"role": "assistant", "text": "الكتاب: سنن ابن ماجه\nالدرجة المسجلة: صحيح"},
+    ]
+
+    routed = router.route("هل توجد كتب أخرى ذكر فيها هذا الحديث", history=history)
+
+    assert routed.intents == ["find_hadith", "other_books"]
+    assert routed.hadith_text == hadith_text
+    assert routed.filters.book == "Sunan Ibn Majah"
+    assert fake.prompts == []
+
+
 def test_router_does_not_reuse_context_when_query_contains_a_new_hadith():
     fake = FakeLLM(
         [

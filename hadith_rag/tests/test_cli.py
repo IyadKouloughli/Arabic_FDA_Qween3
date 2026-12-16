@@ -123,6 +123,49 @@ def test_contextual_followup_returns_book_and_grade_without_repeating_hadith():
     )
 
 
+def test_other_books_followup_lists_exact_shared_matn_in_other_collections():
+    matn = (
+        "لا يدخل الجنة من كان في قلبه مثقال حبة من خردل من كبر "
+        "ولا يدخل النار من كان في قلبه مثقال حبة من إيمان"
+    )
+    records = [
+        {
+            "Book": book,
+            "Chapter_Number": 1,
+            "Chapter_Title_Arabic": "باب الكبر",
+            "Arabic_Text": f"حدثنا راو قال قال رسول الله صلى الله عليه وسلم {matn}",
+            "Grade": "Sahih",
+            "Reference": f"https://example.test/{index}",
+            "In-book reference": f"Hadith {index}",
+        }
+        for index, book in enumerate(
+            ["Sunan Ibn Majah", "Sunan Abi Dawud", "Jami` at-Tirmidhi"],
+            start=1,
+        )
+    ]
+    routed = RoutedQuery(
+        intents=["find_hadith", "other_books"],
+        hadith_text=f"نص الحديث: حدثنا راو قال قال رسول الله صلى الله عليه وسلم {matn}",
+        filters={"book": "Sunan Ibn Majah"},
+        confidence=1.0,
+    )
+    history = [
+        {"role": "assistant", "text": f"نص الحديث: {routed.hadith_text}"},
+        {"role": "assistant", "text": "الكتاب: سنن ابن ماجه"},
+    ]
+    with SQLiteStore(":memory:") as store:
+        store.rebuild(records, grade_category)
+        details = run_detailed(
+            "هل توجد كتب أخرى ذكر فيها هذا الحديث",
+            FixedRouter(routed),
+            RetrievalService(store),
+            history=history,
+        )
+
+    assert details["answer"] == "ورد الحديث أيضا في: جامع الترمذي، سنن أبي داود"
+    assert "سنن ابن ماجه" not in details["answer"]
+
+
 def test_end_to_end_uses_generator_with_only_retrieved_record_evidence():
     record = {
         "Book": "Sahih al-Bukhari",

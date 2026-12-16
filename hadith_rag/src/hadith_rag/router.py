@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from hadith_rag.display import canonical_book
 from hadith_rag.llm_client import LLMClient
 from hadith_rag.normalize import normalize_ar
 
@@ -123,29 +124,52 @@ def _metadata_followup(
         "لهذا",
         "لهذه",
         "فيه",
+        "هل",
+        "توجد",
+        "كتب",
+        "اخرى",
+        "أخرى",
+        "ذكر",
+        "فيها",
+        "ورد",
     }
     if query_terms - metadata_terms:
         return None
 
+    asks_other_books = bool(
+        {"كتب", "كتاب"} & query_terms
+        and {"اخرى", "أخرى"} & query_terms
+        and {"الحديث", "هذا"} & query_terms
+    )
     wants_book = bool({"الكتاب", "والكتاب", "كتاب"} & query_terms)
     wants_grade = bool(
         {"الدرجة", "والدرجة", "درجة", "صحته", "والصحته", "صحة"} & query_terms
     )
-    if not (wants_book or wants_grade):
+    if not (asks_other_books or wants_book or wants_grade):
         return None
 
     previous_hadith = None
+    previous_book = None
     for message in reversed(history or []):
         if message.get("role") != "assistant":
             continue
         for line in message.get("text", "").splitlines():
             if line.startswith("نص الحديث:"):
                 previous_hadith = line.partition(":")[2].strip()
-                break
+            elif line.startswith("الكتاب:"):
+                previous_book = canonical_book(line.partition(":")[2].strip())
         if previous_hadith:
             break
     if not previous_hadith:
         return None
+
+    if asks_other_books:
+        return RoutedQuery(
+            intents=["find_hadith", "other_books"],
+            hadith_text=previous_hadith,
+            filters=QueryFilters(book=previous_book),
+            confidence=1.0,
+        )
 
     intents: list[Intent] = ["find_hadith"]
     if wants_book:
@@ -160,6 +184,7 @@ def _metadata_followup(
 
 Intent = Literal[
     "find_hadith",
+    "other_books",
     "hadith_text",
     "grade",
     "book",

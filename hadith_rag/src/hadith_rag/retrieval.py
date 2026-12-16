@@ -254,9 +254,78 @@ class RetrievalService:
             "query_norm": query,
         }
 
+    def _find_other_books(
+        self,
+        routed: RoutedQuery,
+        debug: dict[str, Any],
+    ) -> dict[str, Any]:
+        hadith_text = normalize_ar(routed.hadith_text or "")
+        prophet_marker = "صلى الله عليه وسلم"
+        if prophet_marker in hadith_text:
+            hadith_text = hadith_text.split(prophet_marker, 1)[1]
+        words = re.findall(r"[\u0600-\u06ff]+", hadith_text)
+        if len(words) < 8:
+            return {
+                "status": "clarify",
+                "message": "لم أتمكن من استخراج متن الحديث السابق للبحث عن كتبه الأخرى.",
+                "results": [],
+                "debug": debug,
+            }
+
+        excluded_book = routed.filters.book
+        max_words = min(16, len(words))
+        for word_count in range(max_words, 7, -1):
+            phrase = " ".join(words[:word_count])
+            match_count = self.sqlite.count_substring(phrase)
+            if match_count < 2:
+                continue
+            ids = [
+                record_id
+                for record_id, _score in self.sqlite.search_substring(
+                    phrase,
+                    limit=match_count,
+                )
+            ]
+            rows = self.sqlite.get_many(ids)
+            by_book: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                if row["book"] != excluded_book:
+                    by_book.setdefault(row["book"], row)
+            if by_book:
+                books = sorted(by_book)
+                debug["other_books"] = {
+                    "shared_phrase": phrase,
+                    "matched_books": books,
+                    "excluded_book": excluded_book,
+                }
+                return {
+                    "status": "matched",
+                    "results": [
+                        {"record": by_book[book], "score": None}
+                        for book in books
+                    ],
+                    "other_books": books,
+                    "debug": debug,
+                }
+
+        debug["other_books"] = {
+            "matched_books": [],
+            "excluded_book": excluded_book,
+        }
+        return {
+            "status": "no_match",
+            "message": "لم أجد في قاعدة البيانات كتابا آخر يورد هذا المتن.",
+            "results": [],
+            "other_books": [],
+            "debug": debug,
+        }
+
     def retrieve(self, routed: RoutedQuery) -> dict[str, Any]:
         debug: dict[str, Any] = {}
         intents = set(routed.intents)
+
+        if "other_books" in intents:
+            return self._find_other_books(routed, debug)
 
         if "list_by_chapter" in intents:
             if not routed.filters.chapter:

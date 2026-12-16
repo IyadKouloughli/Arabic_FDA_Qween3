@@ -14,6 +14,15 @@ def arabic_book(value: str) -> str:
     return BOOK_LABELS.get(value, value)
 
 
+def canonical_book(value: str) -> str | None:
+    if value in BOOK_LABELS:
+        return value
+    return next(
+        (canonical for canonical, arabic in BOOK_LABELS.items() if arabic == value),
+        None,
+    )
+
+
 def arabic_grade(value: str) -> str:
     normalized = " ".join(value.replace("Da�if", "Da'if").split()).casefold()
     if not normalized:

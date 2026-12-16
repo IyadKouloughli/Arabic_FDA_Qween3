@@ -63,10 +63,20 @@ def compose(
     if status == "clarify":
         return retrieval.get("message", "يرجى توضيح الطلب.")
     if status == "no_match":
-        return "لم أجد سجلا مطابقا في مجموعة الأحاديث المتاحة."
+        return retrieval.get(
+            "message",
+            "لم أجد سجلا مطابقا في مجموعة الأحاديث المتاحة.",
+        )
 
     intents = set(routed.intents)
     results = retrieval.get("results", [])
+    if "other_books" in intents:
+        books = retrieval.get("other_books", [])
+        if not books:
+            return "لم أجد في قاعدة البيانات كتابا آخر يورد هذا المتن."
+        return "ورد الحديث أيضا في: " + "، ".join(
+            arabic_book(book) for book in books
+        )
     if not results:
         return "لم أجد أحاديث مطابقة للمرشحات المحددة."
 

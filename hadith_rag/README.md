@@ -82,6 +82,9 @@ For text lookups, request-only words are removed from the extracted search
 phrase, which must be grounded in meaningful words from the user's query.
 Ungrounded phrases and routes below `confidence_retrieve` ask for clarification
 instead of triggering retrieval.
+In an existing conversation, book/grade follow-ups reuse the previous Hadith.
+Questions about other collections search for a shared exact matn in SQLite and
+exclude the collection already mentioned in the conversation.
 
 The CLI uses BGE-M3, Qdrant, and the BGE reranker when a vector index exists.
 `--lexical-only` opts out of model/vector loading and uses SQLite exact/FTS
